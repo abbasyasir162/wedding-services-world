@@ -1,0 +1,48 @@
+{
+  "id": "/",
+  "name": "Wed Contact",
+  "short_name": "Wed Contact",
+  "description": "Global directory for Wedding Halls, Marquees, Photographers, DJs, Makeup Artists, Catering & all Wedding Services worldwide. Add your business for FREE!",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FFF9EC",
+  "theme_color": "#8B0000",
+  "lang": "en",
+  "categories": ["lifestyle", "business", "utilities"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png?v=5",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png?v=5",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png?v=5",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Wedding Hall & Marquee",
+      "short_name": "Wedding Hall",
+      "url": "/?category=shadi-hall",
+      "icons": [{ "src": "/pwa-192x192.png?v=5", "sizes": "192x192" }]
+    },
+    {
+      "name": "Dhol & Drummers",
+      "short_name": "Drummers",
+      "url": "/?category=dhol-wala",
+      "icons": [{ "src": "/pwa-192x192.png?v=5", "sizes": "192x192" }]
+    }
+  ]
+}
