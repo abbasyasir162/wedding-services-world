@@ -1,0 +1,6 @@
+{
+  "name": "Pakistan Shadi Hall Number",
+  "description": "Pakistan Shadi Hall Number - Poore Pakistan ke Shadi Halls, Marquees aur Wedding Services ke verified numbers dhoondein aur free add karein.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

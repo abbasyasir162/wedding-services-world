@@ -1,0 +1,497 @@
+{
+  "entities": {
+    "Listing": {
+      "title": "Listing",
+      "description": "Public wedding service or Shadi Hall directory listing owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "description": "One of the 20 wedding service categories.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "name": {
+          "type": "string",
+          "description": "Contact person full name.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "shopName": {
+          "type": "string",
+          "description": "Business, shop, or marriage hall name.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "number": {
+          "type": "string",
+          "description": "Cleaned mobile number (7-15 digits, supports Pakistani 03XXXXXXXXX and international numbers).",
+          "minLength": 7,
+          "maxLength": 15,
+          "pattern": "^[0-9]{7,15}$"
+        },
+        "country": {
+          "type": "string",
+          "description": "Optional ISO country name or code for the business (defaults to Pakistan for legacy listings).",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "city": {
+          "type": "string",
+          "description": "City name.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "address": {
+          "type": "string",
+          "description": "Business address or location.",
+          "maxLength": 250
+        },
+        "locationUrl": {
+          "type": "string",
+          "description": "Optional Google Maps URL or coordinates for the business.",
+          "maxLength": 500
+        },
+        "description": {
+          "type": "string",
+          "description": "Business services description.",
+          "maxLength": 600
+        },
+        "rank": {
+          "type": "number",
+          "description": "Sorting rank number (smaller appears first)."
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Whether added by an authenticated verified account."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the listing owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slot": {
+          "type": "string",
+          "description": "Quota slot ('1', '2', or '3') used by non-admin accounts to enforce the 3-listing limit.",
+          "enum": ["1", "2", "3"]
+        },
+        "vipPromotedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the listing's latest VIP TOP promotion. Most recent promoter stays #1 until another listing promotes; a 7-day cooldown applies before promoting again."
+        },
+        "vipExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional legacy timestamp retained for backwards compatibility with earlier records."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "category",
+        "name",
+        "shopName",
+        "number",
+        "city",
+        "address",
+        "description",
+        "rank",
+        "verified",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile isolated for PII protection.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Authenticated Google email address.",
+          "maxLength": 180
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "maxLength": 120
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "User avatar URL.",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Account profile creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Account profile update server timestamp."
+        }
+      },
+      "required": ["uid", "email", "displayName", "photoURL", "createdAt", "updatedAt"]
+    },
+    "AdminSheetSettings": {
+      "title": "AdminSheetSettings",
+      "description": "Admin-only Google Sheets integration settings.",
+      "type": "object",
+      "properties": {
+        "sheetId": {
+          "type": "string",
+          "description": "Google Sheet ID for directory sync.",
+          "maxLength": 160
+        },
+        "scriptUrl": {
+          "type": "string",
+          "description": "Google Apps Script Web App URL.",
+          "maxLength": 400
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["sheetId", "scriptUrl", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed administrator membership marker.",
+      "type": "object",
+      "properties": {
+        "active": {
+          "type": "boolean",
+          "description": "Whether admin privileges are active."
+        }
+      },
+      "required": ["active"]
+    },
+    "BannerAd": {
+      "title": "BannerAd",
+      "description": "Public bottom banner advertisement configuration managed by Admin.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "description": "Show or hide banner ad." },
+        "mode": { "type": "string", "enum": ["promo", "sponsor", "adsense"], "description": "Ad slot mode." },
+        "title": { "type": "string", "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 180 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "linkUrl": { "type": "string", "maxLength": 500 },
+        "adsenseClient": { "type": "string", "maxLength": 60 },
+        "adsenseSlot": { "type": "string", "maxLength": 40 },
+        "adsenseInFeedSlot": { "type": "string", "maxLength": 40, "description": "Optional responsive in-feed Google AdSense slot ID." },
+        "adsenseAutoAds": { "type": "boolean", "description": "Optional toggle to enable Google AdSense Auto Ads and site verification tag." },
+        "admobAppId": { "type": "string", "maxLength": 60, "description": "Optional Google AdMob App ID for Android APK builds." },
+        "admobBannerId": { "type": "string", "maxLength": 60, "description": "Optional Google AdMob Banner Ad Unit ID for Android APK builds." },
+        "admobInterstitialId": { "type": "string", "maxLength": 60, "description": "Optional Google AdMob Interstitial Ad Unit ID for Android APK builds." },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["enabled", "mode", "title", "subtitle", "imageUrl", "linkUrl", "adsenseClient", "adsenseSlot", "updatedAt"]
+    },
+    "ListingComment": {
+      "title": "ListingComment",
+      "description": "Public review or comment on a directory listing (no private email PII).",
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string",
+          "description": "Cleaned listing phone number matching parent path (7-15 digits).",
+          "minLength": 7,
+          "maxLength": 15,
+          "pattern": "^[0-9]{7,15}$"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the comment author.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Display name of the comment author.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "text": {
+          "type": "string",
+          "description": "Comment or customer review text.",
+          "minLength": 2,
+          "maxLength": 400
+        },
+        "rating": {
+          "type": "number",
+          "description": "Star rating from 1 to 5.",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["listingId", "authorUid", "authorName", "text", "rating", "createdAt"]
+    },
+    "ListingSlot": {
+      "title": "ListingSlot",
+      "description": "Quota slot marker (1, 2, or 3) atomically tying a non-admin user's active listing to a slot.",
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 15,
+          "pattern": "^[0-9]{7,15}$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["listingId", "updatedAt"]
+    },
+    "AppStats": {
+      "title": "AppStats",
+      "description": "Global anonymous app statistics such as unique verified downloads (no PII).",
+      "type": "object",
+      "properties": {
+        "downloads": {
+          "type": "number",
+          "description": "Total unique verified app downloads/installs counter.",
+          "minimum": 0
+        },
+        "lastDeviceId": {
+          "type": "string",
+          "description": "Latest unique device or user download record ID linked atomically to /downloads/{deviceId}.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest unique download."
+        }
+      },
+      "required": ["downloads", "updatedAt"]
+    },
+    "VisitorStats": {
+      "title": "VisitorStats",
+      "description": "Global anonymous cumulative unique daily visitor counter (no PII).",
+      "type": "object",
+      "properties": {
+        "visits": {
+          "type": "number",
+          "description": "Total unique daily visits across all devices.",
+          "minimum": 0
+        },
+        "lastVisitId": {
+          "type": "string",
+          "description": "Latest unique daily visit marker ID linked atomically to /visits/{visitId}.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest unique visit."
+        }
+      },
+      "required": ["visits", "updatedAt"]
+    },
+    "VisitRecord": {
+      "title": "VisitRecord",
+      "description": "One-time anonymous daily visit marker preventing duplicate counting and client-side inflation (no PII).",
+      "type": "object",
+      "properties": {
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the unique daily visit was recorded."
+        }
+      },
+      "required": ["createdAt"]
+    },
+    "DownloadRecord": {
+      "title": "DownloadRecord",
+      "description": "One-time marker per unique device or account recording a completed app install or file download (no PII).",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["install", "file"],
+          "description": "Whether recorded from a real PWA install or completed standalone file download."
+        },
+        "uid": {
+          "type": "string",
+          "description": "Optional Firebase Auth UID if the downloader was signed in.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "description": "Optional display name if the downloader was signed in.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the unique download was recorded."
+        }
+      },
+      "required": ["type", "createdAt"]
+    },
+    "UserPresence": {
+      "title": "UserPresence",
+      "description": "Public online/offline indicator for signed-in users (no email PII stored).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "online": {
+          "type": "boolean"
+        },
+        "lastSeen": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "online", "lastSeen"]
+    },
+    "LiveViewer": {
+      "title": "LiveViewer",
+      "description": "Anonymous live viewing session marker for real-time viewer count (no PII).",
+      "type": "object",
+      "properties": {
+        "online": {
+          "type": "boolean"
+        },
+        "lastSeen": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["online", "lastSeen"]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "Owner-managed block record preventing a user account from adding/editing listings or posting comments.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/Listing" },
+      "description": "Public directory listings for wedding services and Shadi Halls. Document ID is the cleaned 11-digit number."
+    },
+    "/listings/{listingId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/ListingComment" },
+      "description": "Public comments and star ratings for a listing."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles containing PII (email)."
+    },
+    "/users/{userId}/slots/{slotId}": {
+      "schema": { "$ref": "#/entities/ListingSlot" },
+      "description": "Per-user quota slots (1, 2, 3) capping non-admin accounts to 3 active listings."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AdminSheetSettings" },
+      "description": "Admin-only configuration documents such as Google Sheet ID and Apps Script URL."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator UIDs (client write denied)."
+    },
+    "/ads/{adId}": {
+      "schema": { "$ref": "#/entities/BannerAd" },
+      "description": "Publicly readable bottom banner ad config editable only by Admin."
+    },
+    "/stats/{statId}": {
+      "schema": { "$ref": "#/entities/AppStats" },
+      "description": "Public unique verified app download counter (/stats/unique), cumulative unique daily visitor counter (/stats/visits), plus legacy /stats/app read compatibility."
+    },
+    "/visits/{visitId}": {
+      "schema": { "$ref": "#/entities/VisitRecord" },
+      "description": "One-time anonymous visit marker linked atomically to /stats/visits (no PII)."
+    },
+    "/downloads/{deviceId}": {
+      "schema": { "$ref": "#/entities/DownloadRecord" },
+      "description": "One-time unique download/install marker per device or verified user account (no PII)."
+    },
+    "/presence/{userId}": {
+      "schema": { "$ref": "#/entities/UserPresence" },
+      "description": "Public online/offline presence status for signed-in users (no email PII)."
+    },
+    "/viewers/{viewerId}": {
+      "schema": { "$ref": "#/entities/LiveViewer" },
+      "description": "Anonymous active viewer heartbeat docs for live viewer count."
+    },
+    "/blockedUsers/{userId}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "Owner-managed blocklist preventing blocked accounts from creating/updating listings or posting comments."
+    }
+  }
+}

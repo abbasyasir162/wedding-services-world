@@ -1,0 +1,490 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'abbasyasir162@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isBlocked() {
+      return isSignedIn() && exists(/databases/$(database)/documents/blockedUsers/$(request.auth.uid));
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll([
+          'category', 'name', 'shopName', 'number', 'city',
+          'address', 'description', 'rank', 'verified',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'category', 'name', 'shopName', 'number', 'country', 'city',
+          'address', 'locationUrl', 'description', 'rank', 'verified',
+          'ownerId', 'slot', 'vipPromotedAt', 'vipExpiresAt', 'createdAt', 'updatedAt'
+        ])
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.shopName is string && data.shopName.size() >= 2 && data.shopName.size() <= 120
+        && data.number is string && data.number.size() >= 7 && data.number.size() <= 15 && data.number.matches('^[0-9]{7,15}$')
+        && (!('country' in data) || (data.country is string && data.country.size() >= 2 && data.country.size() <= 80))
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.address is string && data.address.size() <= 250
+        && (!('locationUrl' in data) || (data.locationUrl is string && data.locationUrl.size() <= 500))
+        && data.description is string && data.description.size() <= 600
+        && (data.rank is int || data.rank is float) && data.rank >= 1 && data.rank <= 100000
+        && data.verified is bool
+        && data.ownerId is string && isValidId(data.ownerId)
+        && (!('slot' in data) || (data.slot is string && data.slot in ['1', '2', '3']))
+        && (!('vipPromotedAt' in data) || data.vipPromotedAt is timestamp)
+        && (!('vipExpiresAt' in data) || data.vipExpiresAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidListingSlot(data) {
+      return data.keys().hasAll(['listingId', 'updatedAt'])
+        && data.keys().hasOnly(['listingId', 'updatedAt'])
+        && data.listingId is string && data.listingId.size() >= 7 && data.listingId.size() <= 15 && data.listingId.matches('^[0-9]{7,15}$')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidListingComment(data) {
+      return data.keys().hasAll(['listingId', 'authorUid', 'authorName', 'text', 'rating', 'createdAt'])
+        && data.keys().hasOnly(['listingId', 'authorUid', 'authorName', 'text', 'rating', 'createdAt'])
+        && data.listingId is string && data.listingId.size() >= 7 && data.listingId.size() <= 15 && data.listingId.matches('^[0-9]{7,15}$')
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.text is string && data.text.size() >= 2 && data.text.size() <= 400
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 180
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSheetSettings(data) {
+      return data.keys().hasAll(['sheetId', 'scriptUrl', 'updatedAt'])
+        && data.keys().hasOnly(['sheetId', 'scriptUrl', 'updatedAt'])
+        && data.sheetId is string && data.sheetId.size() <= 160
+        && data.scriptUrl is string && data.scriptUrl.size() <= 400
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBannerAd(data) {
+      return data.keys().hasAll([
+          'enabled', 'mode', 'title', 'subtitle', 'imageUrl',
+          'linkUrl', 'adsenseClient', 'adsenseSlot', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'enabled', 'mode', 'title', 'subtitle', 'imageUrl',
+          'linkUrl', 'adsenseClient', 'adsenseSlot',
+          'adsenseInFeedSlot', 'adsenseAutoAds',
+          'admobAppId', 'admobBannerId', 'admobInterstitialId',
+          'updatedAt'
+        ])
+        && data.enabled is bool
+        && data.mode is string && data.mode in ['promo', 'sponsor', 'adsense']
+        && data.title is string && data.title.size() <= 120
+        && data.subtitle is string && data.subtitle.size() <= 180
+        && data.imageUrl is string && data.imageUrl.size() <= 500
+        && data.linkUrl is string && data.linkUrl.size() <= 500
+        && data.adsenseClient is string && data.adsenseClient.size() <= 60
+        && data.adsenseSlot is string && data.adsenseSlot.size() <= 40
+        && (!('adsenseInFeedSlot' in data) || (data.adsenseInFeedSlot is string && data.adsenseInFeedSlot.size() <= 40))
+        && (!('adsenseAutoAds' in data) || data.adsenseAutoAds is bool)
+        && (!('admobAppId' in data) || (data.admobAppId is string && data.admobAppId.size() <= 60))
+        && (!('admobBannerId' in data) || (data.admobBannerId is string && data.admobBannerId.size() <= 60))
+        && (!('admobInterstitialId' in data) || (data.admobInterstitialId is string && data.admobInterstitialId.size() <= 60))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppStats(data) {
+      return data.keys().hasAll(['downloads', 'updatedAt'])
+        && data.keys().hasOnly(['downloads', 'lastDeviceId', 'updatedAt'])
+        && data.downloads is int && data.downloads >= 0 && data.downloads <= 100000000
+        && (!('lastDeviceId' in data) || (data.lastDeviceId is string && isValidId(data.lastDeviceId) && data.lastDeviceId.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVisitorStats(data) {
+      return data.keys().hasAll(['visits', 'updatedAt'])
+        && data.keys().hasOnly(['visits', 'lastVisitId', 'updatedAt'])
+        && data.visits is int && data.visits >= 0 && data.visits <= 1000000000
+        && (!('lastVisitId' in data) || (data.lastVisitId is string && isValidId(data.lastVisitId) && data.lastVisitId.size() <= 64))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVisitRecord(data) {
+      return data.keys().hasAll(['createdAt'])
+        && data.keys().hasOnly(['createdAt'])
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDownloadRecord(data) {
+      return data.keys().hasAll(['type', 'createdAt'])
+        && data.keys().hasOnly(['type', 'uid', 'userName', 'createdAt'])
+        && data.type is string && data.type in ['install', 'file']
+        && (!('uid' in data) || (data.uid is string && isValidId(data.uid)))
+        && (!('userName' in data) || (data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUserPresence(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'online', 'lastSeen'])
+        && data.keys().hasOnly(['uid', 'displayName', 'online', 'lastSeen'])
+        && data.uid is string && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.online is bool
+        && data.lastSeen is timestamp;
+    }
+
+    function isValidLiveViewer(data) {
+      return data.keys().hasAll(['online', 'lastSeen'])
+        && data.keys().hasOnly(['online', 'lastSeen'])
+        && data.online is bool
+        && data.lastSeen is timestamp;
+    }
+
+    function isValidBlockedUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'reason', 'createdAt'])
+        && data.uid is string && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 180
+        && (!('reason' in data) || (data.reason is string && data.reason.size() <= 200))
+        && data.createdAt is timestamp;
+    }
+
+    // Public wedding directory listings (no private user email stored here)
+    match /listings/{listingId} {
+      allow get: if isValidId(listingId);
+      allow list: if request.query.limit != null && request.query.limit <= 1000;
+
+      allow create: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && incoming().number == listingId
+        && incoming().ownerId == request.auth.uid
+        && incoming().verified == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            !isBlocked()
+            && !('vipPromotedAt' in incoming())
+            && !('vipExpiresAt' in incoming())
+            && 'slot' in incoming()
+            && incoming().slot in ['1', '2', '3']
+            && !exists(/databases/$(database)/documents/users/$(request.auth.uid)/slots/$(incoming().slot))
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/slots/$(incoming().slot)).data.listingId == listingId
+          )
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'category', 'name', 'shopName', 'number', 'country', 'city',
+            'address', 'locationUrl', 'description', 'rank', 'verified',
+            'vipPromotedAt', 'vipExpiresAt', 'updatedAt'
+          ])) ||
+          (!isBlocked()
+            && existing().ownerId == request.auth.uid
+            && incoming().number == existing().number
+            && incoming().rank == existing().rank
+            && incoming().verified == existing().verified
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'category', 'name', 'shopName', 'country', 'city', 'address', 'locationUrl', 'description', 'updatedAt'
+            ])) ||
+          (!isBlocked()
+            && existing().ownerId == request.auth.uid
+            && (
+              !('vipPromotedAt' in existing()) ||
+              request.time >= existing().vipPromotedAt + duration.value(7, 'd')
+            )
+            && incoming().number == existing().number
+            && incoming().rank == existing().rank
+            && incoming().verified == existing().verified
+            && incoming().vipPromotedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'vipPromotedAt', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(listingId)
+        && (isAdmin() || existing().ownerId == request.auth.uid);
+
+      // Public customer comments / ratings on a listing (no email PII stored)
+      match /comments/{commentId} {
+        allow get: if isValidId(listingId) && isValidId(commentId);
+        allow list: if isValidId(listingId) && request.query.limit != null && request.query.limit <= 100;
+
+        allow create: if isVerifiedUser()
+          && isValidId(listingId)
+          && isValidId(commentId)
+          && isValidListingComment(incoming())
+          && incoming().listingId == listingId
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && (isAdmin() || !isBlocked());
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(listingId)
+          && isValidId(commentId)
+          && (isAdmin() || existing().authorUid == request.auth.uid);
+      }
+    }
+
+    // Private user account profiles (PII isolated)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Atomic 3-listing quota slots ('1', '2', '3') for non-admin accounts
+      match /slots/{slotId} {
+        allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin()) && slotId in ['1', '2', '3'];
+        allow list: if isSignedIn() && (request.auth.uid == userId || isAdmin()) && request.query.limit != null && request.query.limit <= 10;
+
+        allow create: if isVerifiedUser()
+          && request.auth.uid == userId
+          && slotId in ['1', '2', '3']
+          && isValidListingSlot(incoming())
+          && incoming().updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/listings/$(incoming().listingId)).data.ownerId == request.auth.uid
+          && getAfter(/databases/$(database)/documents/listings/$(incoming().listingId)).data.slot == slotId;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && slotId in ['1', '2', '3']
+          && (
+            isAdmin() || (
+              request.auth.uid == userId
+              && !existsAfter(/databases/$(database)/documents/listings/$(existing().listingId))
+            )
+          );
+      }
+    }
+
+    // Admin-only Google Sheets integration config
+    match /settings/{settingId} {
+      allow get: if isAdmin() && isValidId(settingId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(settingId)
+        && isValidSheetSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+
+    // Public bottom banner ad slot (editable only by Admin)
+    match /ads/{adId} {
+      allow get: if isValidId(adId);
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && isValidId(adId)
+        && isValidBannerAd(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(adId);
+    }
+
+    // Trusted admin records (never writable by clients)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Owner-managed blocked users list (prevents blocked accounts from adding/editing listings or comments)
+    match /blockedUsers/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin()
+        && isValidId(userId)
+        && isValidBlockedUser(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Global anonymous app download & visitor counters (no PII).
+    // /stats/unique only increments atomically with a brand-new /downloads/{deviceId} doc.
+    // /stats/visits only increments atomically with a brand-new /visits/{visitId} doc.
+    match /stats/{statId} {
+      allow get: if statId in ['app', 'unique', 'visits'];
+      allow list: if false;
+      allow create: if (
+          statId == 'unique'
+          && isValidAppStats(incoming())
+          && incoming().updatedAt == request.time
+          && (
+            (isAdmin() && incoming().downloads == 0) ||
+            (
+              incoming().downloads == 1
+              && 'lastDeviceId' in incoming()
+              && !exists(/databases/$(database)/documents/downloads/$(incoming().lastDeviceId))
+              && existsAfter(/databases/$(database)/documents/downloads/$(incoming().lastDeviceId))
+            )
+          )
+        ) || (
+          statId == 'visits'
+          && isValidVisitorStats(incoming())
+          && incoming().updatedAt == request.time
+          && (
+            (isAdmin() && incoming().visits == 0) ||
+            (
+              incoming().visits == 1
+              && 'lastVisitId' in incoming()
+              && !exists(/databases/$(database)/documents/visits/$(incoming().lastVisitId))
+              && existsAfter(/databases/$(database)/documents/visits/$(incoming().lastVisitId))
+            )
+          )
+        );
+      allow update: if (
+          statId == 'unique'
+          && isValidAppStats(incoming())
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['downloads', 'lastDeviceId', 'updatedAt'])
+          && (
+            (isAdmin() && incoming().downloads == 0) ||
+            (
+              incoming().downloads == existing().downloads + 1
+              && 'lastDeviceId' in incoming()
+              && !exists(/databases/$(database)/documents/downloads/$(incoming().lastDeviceId))
+              && existsAfter(/databases/$(database)/documents/downloads/$(incoming().lastDeviceId))
+            )
+          )
+        ) || (
+          statId == 'visits'
+          && isValidVisitorStats(incoming())
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['visits', 'lastVisitId', 'updatedAt'])
+          && (
+            (isAdmin() && incoming().visits == 0) ||
+            (
+              incoming().visits == existing().visits + 1
+              && 'lastVisitId' in incoming()
+              && !exists(/databases/$(database)/documents/visits/$(incoming().lastVisitId))
+              && existsAfter(/databases/$(database)/documents/visits/$(incoming().lastVisitId))
+            )
+          )
+        );
+      allow delete: if isAdmin() && statId in ['app', 'unique', 'visits'];
+    }
+
+    // One-time anonymous visit marker linked atomically to /stats/visits (no PII)
+    match /visits/{visitId} {
+      allow get: if isValidId(visitId) && visitId.size() <= 64;
+      allow list: if isAdmin();
+      allow create: if isValidId(visitId)
+        && visitId.size() <= 64
+        && isValidVisitRecord(incoming())
+        && incoming().createdAt == request.time
+        && getAfter(/databases/$(database)/documents/stats/visits).data.lastVisitId == visitId;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(visitId);
+    }
+
+    // One-time unique download/install marker per device or verified account (no PII)
+    match /downloads/{deviceId} {
+      allow get: if isValidId(deviceId) && deviceId.size() <= 64;
+      allow list: if isAdmin();
+      allow create: if isValidId(deviceId)
+        && deviceId.size() <= 64
+        && isValidDownloadRecord(incoming())
+        && incoming().createdAt == request.time
+        && (!('uid' in incoming()) || (isVerifiedUser() && incoming().uid == request.auth.uid))
+        && (!deviceId.matches('^u_.*') || (isVerifiedUser() && deviceId == 'u_' + request.auth.uid))
+        && getAfter(/databases/$(database)/documents/stats/unique).data.lastDeviceId == deviceId;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(deviceId);
+    }
+
+    // Public online/offline status for signed-in users (no email PII stored)
+    match /presence/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if request.query.limit != null && request.query.limit <= 200;
+      allow create, update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserPresence(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().lastSeen == request.time;
+      allow delete: if isAdmin() || (isVerifiedUser() && request.auth.uid == userId);
+    }
+
+    // Anonymous live viewer heartbeats (no PII). Only owner can read/list live viewer count.
+    match /viewers/{viewerId} {
+      allow get: if isAdmin() && isValidId(viewerId);
+      allow list: if isAdmin() && request.query.limit != null && request.query.limit <= 200;
+      allow create, update: if isValidId(viewerId)
+        && isValidLiveViewer(incoming())
+        && incoming().lastSeen == request.time;
+      allow delete: if isAdmin();
+    }
+
+    // Chat system removed: global default deny blocks all access to /chats.
+  }
+}
